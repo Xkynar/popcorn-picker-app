@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchMoviesWithRatings } from '../api/movies';
 import type { MovieWithRating } from '../types';
 
-const CACHE_KEY = 'popcorn-picker/movies/v5';
+const CACHE_KEY = 'popcorn-picker/movies/v6';
 /** Cached results newer than this are shown without refetching. */
 const MAX_AGE_MS = 6 * 60 * 60 * 1000;
 
@@ -16,7 +16,11 @@ interface Cached {
 function revive(movies: MovieWithRating[]): MovieWithRating[] {
   return movies.map((m) => ({
     ...m,
-    movie: { ...m.movie, releaseDate: new Date(m.movie.releaseDate) },
+    movie: {
+      ...m.movie,
+      releaseDate: new Date(m.movie.releaseDate),
+      endDate: m.movie.endDate ? new Date(m.movie.endDate) : null,
+    },
   }));
 }
 

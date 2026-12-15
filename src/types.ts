@@ -18,6 +18,8 @@ export interface Movie {
   /** Local (Portuguese) title, when the cinema has one. */
   title: string | null;
   releaseDate: Date;
+  /** Last day NOS lists it as showing, when known. */
+  endDate: Date | null;
   genre: string | null;
   classification: string | null;
   duration: string | null;

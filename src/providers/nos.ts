@@ -90,6 +90,7 @@ export function parseMovie(item: NosItem): Movie | null {
     originalTitle,
     title: str(item.title),
     releaseDate,
+    endDate: parseDate(item.highlightenddate),
     genre: str(item.genre),
     classification: str(item.classification),
     duration: str(item.duration),

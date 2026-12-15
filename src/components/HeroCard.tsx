@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { displayTitle } from '../api/movies';
 import { colors, fonts } from '../theme';
 import type { MovieWithRating } from '../types';
+import { LeavingTag } from './LeavingTag';
 import { movieMeta } from './movieMeta';
 import { Poster } from './Poster';
 import { ScoreChips } from './ScoreChips';
@@ -33,6 +34,8 @@ export function HeroCard({ item, onPress }: { item: MovieWithRating; onPress: ()
         <Text style={styles.meta} numberOfLines={1}>
           {movieMeta(movie)}
         </Text>
+        <LeavingTag endDate={movie.endDate} />
+        <View style={{ height: 6 }} />
         <ScoreChips rating={rating} />
       </View>
     </Pressable>
