@@ -35,7 +35,7 @@ export function MovieRow({
           </Text>
         ) : null}
         <View style={styles.chips}>
-          <ScoreChips rating={rating} />
+          <ScoreChips rating={rating} listings={movie.listings} />
         </View>
       </View>
     </Pressable>

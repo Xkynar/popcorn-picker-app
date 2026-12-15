@@ -13,6 +13,7 @@ import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } f
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { sortMovies, type SortKey } from './src/api/movies';
+import { PROVIDERS } from './src/providers';
 import { HeroCard } from './src/components/HeroCard';
 import { MovieDetail } from './src/components/MovieDetail';
 import { MovieRow } from './src/components/MovieRow';
@@ -110,7 +111,8 @@ function MovieList() {
           ListFooterComponent={
             updatedAt ? (
               <Text style={styles.footer}>
-                Updated {updatedAt.toLocaleString()} · NOS Cinemas · Rotten Tomatoes
+                Updated {updatedAt.toLocaleString()} ·{' '}
+                {[...PROVIDERS.map((p) => p.name), 'Rotten Tomatoes'].join(' · ')}
               </Text>
             ) : undefined
           }

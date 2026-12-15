@@ -33,7 +33,7 @@ export function HeroCard({ item, onPress }: { item: MovieWithRating; onPress: ()
         <Text style={styles.meta} numberOfLines={1}>
           {movieMeta(movie)}
         </Text>
-        <ScoreChips rating={rating} />
+        <ScoreChips rating={rating} listings={movie.listings} />
       </View>
     </Pressable>
   );
