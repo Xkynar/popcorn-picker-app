@@ -58,7 +58,7 @@ function Header({ sort, onSort }: { sort: SortKey; onSort: (key: SortKey) => voi
 }
 
 function MovieList() {
-  const { movies, updatedAt, loading, refreshing, error, refresh } = useMovies();
+  const { movies, updatedAt, loading, refreshing, error, warnings, refresh } = useMovies();
   const [sort, setSort] = useState<SortKey>('critics');
   const sorted = useMemo(() => sortMovies(movies, sort), [movies, sort]);
   const [top, ...rest] = sorted;
@@ -87,6 +87,11 @@ function MovieList() {
             <>
               <Header sort={sort} onSort={setSort} />
               {error ? <Text style={styles.error}>Couldn't refresh: {error}</Text> : null}
+              {warnings.map((w) => (
+                <Text key={w} style={styles.warning}>
+                  Couldn't load {w}. Pull down to retry.
+                </Text>
+              ))}
               {top ? <HeroCard item={top} onPress={() => setSelected(top)} /> : null}
             </>
           }
@@ -129,6 +134,13 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     paddingHorizontal: 16,
     paddingBottom: 10,
+  },
+  warning: {
+    color: colors.textMuted,
+    fontFamily: fonts.regular,
+    fontSize: 12,
+    paddingHorizontal: 16,
+    paddingBottom: 8,
   },
   footer: {
     color: colors.textMuted,

@@ -8,7 +8,6 @@ import type { CinemaProvider } from './types';
  * cinemas plus the films, genres, ratings and cast they reference.
  */
 const SITE_BASE = 'https://www.ucicinemas.pt';
-const OCAPI = 'https://vwc.ucicinemas.pt/WSVistaWebClient/ocapi/v1';
 const MEDIA = 'https://vwc.ucicinemas.pt/CDN/media/entity/get';
 const CINEMA_ID = 'uci';
 const CINEMA_NAME = 'UCI Cinemas';
@@ -145,16 +144,64 @@ export function parseShowtimes(payload: unknown): Movie[] {
   return movies;
 }
 
+/**
+ * Every ucicinemas.pt page embeds an anonymous, ~12-hour access token for the
+ * showtimes service: "api":{"apiUrl":"…","authToken":"<JWT>"}. Read it from
+ * the home page and reuse it until shortly before it expires.
+ */
+let cachedToken: { value: string; apiUrl: string; expiresAt: number } | null = null;
+
+export function extractToken(html: string): { value: string; apiUrl: string } | null {
+  const token = html.match(/"authToken"\s*:\s*"([^"]+)"/);
+  if (!token) return null;
+  const apiUrl = html.match(/"apiUrl"\s*:\s*"([^"]+)"/)?.[1] ?? 'https://vwc.ucicinemas.pt/WSVistaWebClient';
+  return { value: token[1], apiUrl: apiUrl.replace(/\/$/, '') };
+}
+
+/** JWT expiry in ms, or one hour from now if it can't be read. */
+export function tokenExpiry(jwt: string, now = Date.now()): number {
+  try {
+    const payload = jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const exp = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, '='))).exp;
+    if (typeof exp === 'number') return exp * 1000;
+  } catch {
+    // fall through
+  }
+  return now + 60 * 60 * 1000;
+}
+
+async function getToken(fetchFn: typeof fetch): Promise<{ value: string; apiUrl: string }> {
+  if (cachedToken && cachedToken.expiresAt - 5 * 60 * 1000 > Date.now()) return cachedToken;
+  const response = await fetchFn(`${SITE_BASE}/`, { headers: { Accept: 'text/html' } });
+  if (!response.ok) throw new Error(`${CINEMA_NAME} site returned ${response.status}`);
+  const token = extractToken(await response.text());
+  if (!token) throw new Error(`${CINEMA_NAME}: no access token on the site`);
+  cachedToken = { ...token, expiresAt: tokenExpiry(token.value) };
+  return token;
+}
+
+/** For tests. */
+export function resetUciToken() {
+  cachedToken = null;
+}
+
 export const uci: CinemaProvider = {
   id: CINEMA_ID,
   name: CINEMA_NAME,
   async fetchMovies(fetchFn = fetch) {
+    const token = await getToken(fetchFn);
     const sites = Object.keys(UCI_SITES)
       .map((s) => `siteIds=${s}`)
       .join('&');
-    const response = await fetchFn(`${OCAPI}/showtimes/by-business-date/first?${sites}`, {
-      headers: { Accept: 'application/json', Origin: SITE_BASE, Referer: `${SITE_BASE}/` },
+    const response = await fetchFn(`${token.apiUrl}/ocapi/v1/showtimes/by-business-date/first?${sites}`, {
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token.value}`,
+        Origin: SITE_BASE,
+        Referer: `${SITE_BASE}/`,
+      },
     });
+    if (response.status === 401) resetUciToken();
     if (!response.ok) throw new Error(`${CINEMA_NAME} returned ${response.status}`);
     return parseShowtimes(await response.json());
   },

@@ -50,8 +50,11 @@ export function displayTitle(movie: Movie): string {
 export async function fetchMoviesWithRatings(
   previous: MovieWithRating[] = [],
   fetchFn: typeof fetch = fetch,
+  onCinemaError?: (cinemaName: string, message: string) => void,
 ): Promise<MovieWithRating[]> {
-  const movies = await fetchAllCinemas(fetchFn);
+  const movies = await fetchAllCinemas(fetchFn, undefined, (provider, error) =>
+    onCinemaError?.(provider.name, error instanceof Error ? error.message : String(error)),
+  );
   const known = new Map(previous.map((m) => [m.movie.id, m.rating]));
 
   return mapWithLimit(movies, RATING_CONCURRENCY, async (movie) => {

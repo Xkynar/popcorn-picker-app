@@ -2,7 +2,7 @@ import nosCatalog from './fixtures/nos-catalog.json';
 import showtimes from './fixtures/uci-showtimes.json';
 import { mergeCatalogs } from '../merge';
 import { parseCatalog } from '../nos';
-import { parseShowtimes, uci, uciFilmUrl } from '../uci';
+import { extractToken, parseShowtimes, resetUciToken, tokenExpiry, uci, uciFilmUrl } from '../uci';
 
 describe('parseShowtimes (real UCI data)', () => {
   const movies = parseShowtimes(showtimes);
@@ -40,12 +40,6 @@ describe('parseShowtimes (real UCI data)', () => {
     expect(() => parseShowtimes({})).toThrow();
   });
 
-  it('reports HTTP errors', async () => {
-    const fetchFn = jest.fn(() => Promise.resolve({ ok: false, status: 403 } as Response));
-    await expect(uci.fetchMovies(fetchFn as unknown as typeof fetch)).rejects.toThrow(
-      'UCI Cinemas returned 403',
-    );
-  });
 });
 
 describe('merging NOS and UCI (real data)', () => {
@@ -64,5 +58,46 @@ describe('merging NOS and UCI (real data)', () => {
     expect(merged.find((m) => m.title === 'Dune Duna Parte Três')!.listings.map((l) => l.cinemaId)).toEqual([
       'uci',
     ]);
+  });
+});
+
+describe('UCI access token', () => {
+  // A fake JWT whose payload is {"exp": 4102444800} (2100-01-01).
+  const jwt = `x.${btoa(JSON.stringify({ exp: 4102444800 })).replace(/=+$/, '')}.y`;
+  const html = `<script>window.cfg={"api":{"apiUrl":"https://vwc.example/WSVistaWebClient","authToken":"${jwt}"}}</script>`;
+
+  beforeEach(() => resetUciToken());
+
+  it('reads the token and API URL from the page', () => {
+    expect(extractToken(html)).toEqual({ value: jwt, apiUrl: 'https://vwc.example/WSVistaWebClient' });
+    expect(extractToken('<html></html>')).toBeNull();
+    expect(tokenExpiry(jwt)).toBe(4102444800 * 1000);
+  });
+
+  it('sends the token to the showtimes service and reuses it', async () => {
+    const calls: { url: string; auth?: string }[] = [];
+    const fetchFn = jest.fn((url: string, init?: RequestInit) => {
+      calls.push({ url, auth: (init?.headers as Record<string, string> | undefined)?.Authorization });
+      if (url === 'https://www.ucicinemas.pt/') {
+        return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(html) } as Response);
+      }
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(showtimes) } as Response);
+    }) as unknown as typeof fetch;
+
+    expect((await uci.fetchMovies(fetchFn)).length).toBe(4);
+    await uci.fetchMovies(fetchFn);
+    expect(calls.map((c) => c.url.split('?')[0])).toEqual([
+      'https://www.ucicinemas.pt/',
+      'https://vwc.example/WSVistaWebClient/ocapi/v1/showtimes/by-business-date/first',
+      'https://vwc.example/WSVistaWebClient/ocapi/v1/showtimes/by-business-date/first',
+    ]);
+    expect(calls[1].auth).toBe(`Bearer ${jwt}`);
+  });
+
+  it('explains when the site blocks the app', async () => {
+    const fetchFn = jest.fn(() => Promise.resolve({ ok: false, status: 403 } as Response));
+    await expect(uci.fetchMovies(fetchFn as unknown as typeof fetch)).rejects.toThrow(
+      'UCI Cinemas site returned 403',
+    );
   });
 });

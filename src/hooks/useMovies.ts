@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchMoviesWithRatings } from '../api/movies';
 import type { MovieWithRating } from '../types';
 
-const CACHE_KEY = 'popcorn-picker/movies/v8';
+const CACHE_KEY = 'popcorn-picker/movies/v9';
 /** Cached results newer than this are shown without refetching. */
 const MAX_AGE_MS = 6 * 60 * 60 * 1000;
 
@@ -40,17 +40,26 @@ export function useMovies() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Cinemas that failed on the last refresh, e.g. "UCI Cinemas returned 403". */
+  const [warnings, setWarnings] = useState<string[]>([]);
   const moviesRef = useRef<MovieWithRating[]>([]);
 
   const load = useCallback(async () => {
     setError(null);
+    const failed: string[] = [];
     try {
-      const fresh = await fetchMoviesWithRatings(moviesRef.current);
+      const fresh = await fetchMoviesWithRatings(moviesRef.current, fetch, (cinema, message) =>
+        failed.push(message.startsWith(cinema) ? message : `${cinema}: ${message}`),
+      );
       const savedAt = Date.now();
       moviesRef.current = fresh;
       setMovies(fresh);
       setUpdatedAt(new Date(savedAt));
-      await AsyncStorage.setItem(CACHE_KEY, JSON.stringify({ savedAt, movies: fresh }));
+      setWarnings(failed);
+      // Only cache complete results, so a failed cinema is retried next time.
+      if (failed.length === 0) {
+        await AsyncStorage.setItem(CACHE_KEY, JSON.stringify({ savedAt, movies: fresh }));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -75,5 +84,5 @@ export function useMovies() {
     setRefreshing(false);
   }, [load]);
 
-  return { movies, updatedAt, loading, refreshing, error, refresh };
+  return { movies, updatedAt, loading, refreshing, error, warnings, refresh };
 }
