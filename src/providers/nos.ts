@@ -46,15 +46,35 @@ function slugify(title: string): string {
     .replace(/^-|-$/g, '');
 }
 
+/** Keys most likely to hold NOS's numeric movie id, in order of preference. */
+const ID_KEYS = ['id', 'movieid', 'code', 'moviecode', 'filmid', 'vistaid', 'externalid', 'uuid'];
+
 /**
- * The movie's page on cinemas.nos.pt: a link from the catalog when there is
- * one, otherwise the site's /filmes/<slug> page.
+ * NOS's numeric movie id (e.g. 10002062). It's not clear which catalog field
+ * holds it, so look at likely keys first, then any other all-digit field.
+ */
+export function nosMovieId(item: NosItem): string | null {
+  const numeric = (v: unknown) =>
+    (typeof v === 'number' && Number.isInteger(v) && v > 9999) ||
+    (typeof v === 'string' && /^\d{5,}$/.test(v.trim()));
+  for (const key of ID_KEYS) {
+    if (numeric(item[key])) return String(item[key]).trim();
+  }
+  const other = Object.entries(item).find(([k, v]) => /id|code/i.test(k) && numeric(v));
+  return other ? String(other[1]).trim() : null;
+}
+
+/**
+ * The movie's page on cinemas.nos.pt, /filmes/<slug>-<id>
+ * (e.g. /filmes/club-kid-10002062). Falls back to the films list.
  */
 export function movieUrl(item: NosItem): string {
   const direct = str(item.url) ?? str(item.link) ?? str(item.pageurl);
-  if (direct) return imageUrl(direct, NOS_BASE) ?? NOS_BASE;
-  const slug = str(item.slug) ?? str(item.urlslug) ?? slugify(String(item.title ?? item.originaltitle ?? ''));
-  return slug ? `${NOS_BASE}/filmes/${slug}` : NOS_BASE;
+  if (direct) return imageUrl(direct, NOS_BASE) ?? `${NOS_BASE}/filmes`;
+  const id = nosMovieId(item);
+  const slug = str(item.slug) ?? slugify(String(item.title ?? item.originaltitle ?? ''));
+  if (!id || !slug) return `${NOS_BASE}/filmes`;
+  return `${NOS_BASE}/filmes/${slug.endsWith(`-${id}`) ? slug : `${slug}-${id}`}`;
 }
 
 export function parseMovie(item: NosItem): Movie | null {

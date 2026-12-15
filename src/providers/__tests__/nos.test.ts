@@ -28,7 +28,7 @@ describe('parseMovie', () => {
         cinemaId: 'nos',
         cinemaName: 'NOS Cinemas',
         movieId: 'a',
-        url: 'https://www.cinemas.nos.pt/filmes/up-altamente',
+        url: 'https://www.cinemas.nos.pt/filmes',
       },
     ]);
   });
@@ -54,9 +54,27 @@ describe('parseMovie', () => {
 });
 
 describe('movieUrl', () => {
-  it('prefers a link from the catalog', () => {
-    expect(movieUrl(item({ url: '/filmes/up' }))).toBe('https://www.cinemas.nos.pt/filmes/up');
-    expect(movieUrl(item({ slug: 'up-2009' }))).toBe('https://www.cinemas.nos.pt/filmes/up-2009');
+  it('builds /filmes/<slug>-<id> like the NOS site', () => {
+    expect(movieUrl(item({ title: 'Club Kid', id: 10002062 }))).toBe(
+      'https://www.cinemas.nos.pt/filmes/club-kid-10002062',
+    );
+    expect(movieUrl(item({ title: 'Club Kid', moviecode: '10002062' }))).toBe(
+      'https://www.cinemas.nos.pt/filmes/club-kid-10002062',
+    );
+    expect(movieUrl(item({ title: 'Ação!', someId: '10002063' }))).toBe(
+      'https://www.cinemas.nos.pt/filmes/acao-10002063',
+    );
+  });
+
+  it('prefers a link or slug from the catalog', () => {
+    expect(movieUrl(item({ url: '/filmes/up-1' }))).toBe('https://www.cinemas.nos.pt/filmes/up-1');
+    expect(movieUrl(item({ slug: 'up-10000001', id: '10000001' }))).toBe(
+      'https://www.cinemas.nos.pt/filmes/up-10000001',
+    );
+  });
+
+  it('falls back to the films list without an id', () => {
+    expect(movieUrl(item())).toBe('https://www.cinemas.nos.pt/filmes');
   });
 });
 
