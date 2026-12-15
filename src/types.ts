@@ -18,8 +18,6 @@ export interface Movie {
   /** Local (Portuguese) title, when the cinema has one. */
   title: string | null;
   releaseDate: Date;
-  /** Last day NOS lists it as showing, when known. */
-  endDate: Date | null;
   genre: string | null;
   classification: string | null;
   duration: string | null;
@@ -30,6 +28,8 @@ export interface Movie {
   /** Wide image, for the hero card and detail page. */
   backdropUrl: string | null;
   trailerUrl: string | null;
+  /** Screen formats it's showing in, e.g. ["2D", "ATMOS", "4DX"]. */
+  formats: string[];
   listings: Listing[];
 }
 

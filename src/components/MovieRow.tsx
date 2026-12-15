@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { displayTitle } from '../api/movies';
 import { colors, fonts } from '../theme';
 import type { MovieWithRating } from '../types';
-import { LeavingTag } from './LeavingTag';
 import { movieMeta } from './movieMeta';
 import { Poster } from './Poster';
 import { ScoreChips } from './ScoreChips';
@@ -35,7 +34,6 @@ export function MovieRow({
             {meta}
           </Text>
         ) : null}
-        <LeavingTag endDate={movie.endDate} />
         <View style={styles.chips}>
           <ScoreChips rating={rating} />
         </View>

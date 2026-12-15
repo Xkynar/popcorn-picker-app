@@ -8,7 +8,6 @@ const movie = (cinemaId: string, overrides: Partial<Movie> = {}): Movie => ({
   originalTitle: 'Dune: Part Two',
   title: null,
   releaseDate: new Date(2024, 2, 1),
-  endDate: null,
   genre: null,
   classification: null,
   duration: null,
@@ -18,6 +17,7 @@ const movie = (cinemaId: string, overrides: Partial<Movie> = {}): Movie => ({
   posterUrl: null,
   backdropUrl: null,
   trailerUrl: null,
+  formats: [],
   listings: [{ cinemaId, cinemaName: cinemaId.toUpperCase(), movieId: `${cinemaId}-1`, url: null }],
   ...overrides,
 });

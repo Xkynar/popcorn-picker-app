@@ -1,4 +1,5 @@
 import { imageUrl } from '../api/images';
+import { normalizeTitle } from '../api/titles';
 import type { Movie } from '../types';
 import { movieKey } from './merge';
 import type { CinemaProvider } from './types';
@@ -37,47 +38,41 @@ function imageRef(item: NosItem, key: string): string | null {
   return str(ref._publishUrl) ?? str(ref._dynamicUrl) ?? str(ref.path) ?? str(ref._path);
 }
 
-function slugify(title: string): string {
-  return title
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-}
-
-/** Keys most likely to hold NOS's numeric movie id, in order of preference. */
-const ID_KEYS = ['id', 'movieid', 'code', 'moviecode', 'filmid', 'vistaid', 'externalid', 'uuid'];
-
 /**
- * NOS's numeric movie id (e.g. 10002062). It's not clear which catalog field
- * holds it, so look at likely keys first, then any other all-digit field.
- */
-export function nosMovieId(item: NosItem): string | null {
-  const numeric = (v: unknown) =>
-    (typeof v === 'number' && Number.isInteger(v) && v > 9999) ||
-    (typeof v === 'string' && /^\d{5,}$/.test(v.trim()));
-  for (const key of ID_KEYS) {
-    if (numeric(item[key])) return String(item[key]).trim();
-  }
-  const other = Object.entries(item).find(([k, v]) => /id|code/i.test(k) && numeric(v));
-  return other ? String(other[1]).trim() : null;
-}
-
-/**
- * The movie's page on cinemas.nos.pt, /filmes/<slug>-<id>
- * (e.g. /filmes/club-kid-10002062). Falls back to the films list.
+ * The movie's page on cinemas.nos.pt. The catalog's `detailurl` looks like
+ * "/filmes/club-kid-10002062.html"; the site serves it without ".html".
  */
 export function movieUrl(item: NosItem): string {
-  const direct = str(item.url) ?? str(item.link) ?? str(item.pageurl);
-  if (direct) return imageUrl(direct, NOS_BASE) ?? `${NOS_BASE}/filmes`;
-  const id = nosMovieId(item);
-  const slug = str(item.slug) ?? slugify(String(item.title ?? item.originaltitle ?? ''));
-  if (!id || !slug) return `${NOS_BASE}/filmes`;
-  return `${NOS_BASE}/filmes/${slug.endsWith(`-${id}`) ? slug : `${slug}-${id}`}`;
+  const path = str(item.detailurl);
+  if (!path) return `${NOS_BASE}/filmes`;
+  return (imageUrl(path, NOS_BASE) ?? `${NOS_BASE}/filmes`).replace(/\.html$/i, '');
 }
 
-export function parseMovie(item: NosItem): Movie | null {
+/** "155" (minutes) -> "2h35". Other formats are kept as they are. */
+export function formatDuration(value: unknown): string | null {
+  const text = str(typeof value === 'number' ? String(value) : value);
+  if (!text || !/^\d+$/.test(text)) return text;
+  const minutes = Number(text);
+  if (minutes <= 0) return null;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h ? `${h}h${String(m).padStart(2, '0')}` : `${m} min`;
+}
+
+/** "xl vision atmos" -> "XL VISION ATMOS", "2d" -> "2D". */
+function formatName(value: unknown): string | null {
+  return str(value)?.toUpperCase() ?? null;
+}
+
+/** NOS lists a film once per format (2D, ATMOS, 4DX…). Prefer the plain 2D one. */
+function pickPrimary(items: NosItem[]): NosItem {
+  return (
+    items.find((i) => String(i.format ?? '').toLowerCase() === '2d') ??
+    [...items].sort((a, b) => String(a.title ?? '').length - String(b.title ?? '').length)[0]
+  );
+}
+
+export function parseMovie(item: NosItem, variants: NosItem[] = [item]): Movie | null {
   const uuid = str(item.uuid);
   const originalTitle = str(item.originaltitle);
   const releaseDate = parseDate(item.releasedate);
@@ -85,38 +80,51 @@ export function parseMovie(item: NosItem): Movie | null {
 
   const portrait = imageUrl(imageRef(item, 'portraitimages'), NOS_BASE);
   const landscape = imageUrl(imageRef(item, 'landscapeimages'), NOS_BASE);
+  const formats = [...new Set(variants.map((v) => formatName(v.format)).filter((f): f is string => !!f))].sort(
+    (a, b) => Number(b === '2D') - Number(a === '2D') || a.localeCompare(b),
+  );
   return {
     id: movieKey(originalTitle, releaseDate),
     originalTitle,
-    title: str(item.title),
+    title: str(item.aggregatetitle) ?? str(item.title),
     releaseDate,
-    endDate: parseDate(item.highlightenddate),
     genre: str(item.genre),
     classification: str(item.classification),
-    duration: str(item.duration),
+    duration: formatDuration(item.duration),
     synopsis: nested(item, 'synopsis', 'plaintext') ?? str(item.synopsis),
     director: str(item.director),
-    cast: str(item.cast),
+    cast: str(item.cast)?.replace(/\s*,\s*/g, ', ') ?? null,
     posterUrl: portrait ?? landscape,
     backdropUrl: landscape,
     trailerUrl: imageUrl(str(item.trailer)),
+    formats,
     listings: [{ cinemaId: CINEMA_ID, cinemaName: CINEMA_NAME, movieId: uuid, url: movieUrl(item) }],
   };
 }
 
-/** Keep in-theater movies once each (NOS lists one entry per format). */
+/**
+ * Keep in-theater movies once each. NOS lists one entry per format, grouped
+ * by `aggregatetitle` (the format-free title) and release date.
+ */
 export function parseCatalog(payload: unknown): Movie[] {
   const items = (payload as { data?: { movieList?: { items?: NosItem[] } } })?.data
     ?.movieList?.items;
   if (!Array.isArray(items)) throw new Error('Unexpected NOS catalog format');
 
-  const unique = new Map<string, Movie>();
+  const groups = new Map<string, NosItem[]>();
   for (const item of items) {
     if (!item?.intheaters) continue;
-    const movie = parseMovie(item);
-    if (movie && !unique.has(movie.id)) unique.set(movie.id, movie);
+    const title = str(item.aggregatetitle) ?? str(item.originaltitle) ?? '';
+    const key = `${normalizeTitle(title)}|${String(item.releasedate ?? '').slice(0, 10)}`;
+    groups.set(key, [...(groups.get(key) ?? []), item]);
   }
-  return [...unique.values()];
+
+  const movies = new Map<string, Movie>();
+  for (const group of groups.values()) {
+    const movie = parseMovie(pickPrimary(group), group);
+    if (movie && !movies.has(movie.id)) movies.set(movie.id, movie);
+  }
+  return [...movies.values()];
 }
 
 export const nos: CinemaProvider = {

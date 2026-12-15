@@ -1,101 +1,54 @@
 import { imageUrl } from '../../api/images';
-import { movieUrl, nos, parseCatalog, parseMovie } from '../nos';
+import { formatDuration, movieUrl, nos, parseCatalog, parseMovie } from '../nos';
+import catalog from './fixtures/nos-catalog.json';
 
-const item = (overrides: Record<string, unknown> = {}) => ({
-  uuid: 'a',
-  originaltitle: 'Up',
-  title: 'Up - Altamente!',
-  releasedate: '2009-09-10T00:00',
-  intheaters: true,
-  genre: 'Animação',
-  director: 'Pete Docter',
-  portraitimages: { path: '/content/dam/up.jpg' },
-  synopsis: { plaintext: 'Balloons.' },
-  ...overrides,
-});
+describe('parseCatalog (real NOS data)', () => {
+  const movies = parseCatalog(catalog);
+  const byTitle = (t: string) => movies.find((m) => m.originalTitle === t)!;
 
-describe('parseMovie', () => {
-  it('maps fields, makes image URLs absolute and adds a NOS listing', () => {
-    const movie = parseMovie(item())!;
-    expect(movie.id).toBe('up|2009');
-    expect(movie.title).toBe('Up - Altamente!');
-    expect(movie.director).toBe('Pete Docter');
-    expect(movie.releaseDate.getFullYear()).toBe(2009);
-    expect(movie.posterUrl).toBe('https://www.cinemas.nos.pt/content/dam/up.jpg');
-    expect(movie.synopsis).toBe('Balloons.');
-    expect(movie.listings).toEqual([
-      {
-        cinemaId: 'nos',
-        cinemaName: 'NOS Cinemas',
-        movieId: 'a',
-        url: 'https://www.cinemas.nos.pt/filmes',
-      },
+  it('keeps in-theater films once each, merging their formats', () => {
+    expect(movies.map((m) => m.originalTitle).sort()).toEqual([
+      'Club Kid',
+      'Hexe',
+      'The Hunger Games - Sunrise on the Reaping',
     ]);
-  });
-
-  it('keeps absolute poster URLs', () => {
-    const movie = parseMovie(item({ portraitimages: { path: 'https://cdn.x/p.jpg' } }))!;
-    expect(movie.posterUrl).toBe('https://cdn.x/p.jpg');
-  });
-
-  it('reads AEM-style image references and falls back to the landscape image', () => {
-    expect(parseMovie(item({ portraitimages: { _publishUrl: 'https://p/x.jpg' } }))!.posterUrl).toBe(
-      'https://p/x.jpg',
+    const hunger = byTitle('The Hunger Games - Sunrise on the Reaping');
+    expect(hunger.title).toBe('The Hunger Games - Amanhecer na Ceifa');
+    expect(hunger.formats).toEqual(
+      expect.arrayContaining(['2D', '4DX', 'ATMOS', 'SCREENX ATMOS', 'XVISION ATMOS']),
     );
-    const movie = parseMovie(item({ portraitimages: null, landscapeimages: { _path: '/content/l.jpg' } }))!;
-    expect(movie.posterUrl).toBe('https://www.cinemas.nos.pt/content/l.jpg');
-    expect(movie.backdropUrl).toBe('https://www.cinemas.nos.pt/content/l.jpg');
   });
 
-  it('skips items without the required fields', () => {
-    expect(parseMovie(item({ uuid: null }))).toBeNull();
-    expect(parseMovie(item({ releasedate: 'garbage' }))).toBeNull();
-  });
-});
-
-describe('movieUrl', () => {
-  it('builds /filmes/<slug>-<id> like the NOS site', () => {
-    expect(movieUrl(item({ title: 'Club Kid', id: 10002062 }))).toBe(
+  it('links to the 2D entry\'s page on the NOS site', () => {
+    expect(byTitle('Club Kid').listings[0].url).toBe(
       'https://www.cinemas.nos.pt/filmes/club-kid-10002062',
     );
-    expect(movieUrl(item({ title: 'Club Kid', moviecode: '10002062' }))).toBe(
-      'https://www.cinemas.nos.pt/filmes/club-kid-10002062',
-    );
-    expect(movieUrl(item({ title: 'Ação!', someId: '10002063' }))).toBe(
-      'https://www.cinemas.nos.pt/filmes/acao-10002063',
+    expect(byTitle('The Hunger Games - Sunrise on the Reaping').listings[0].url).toBe(
+      'https://www.cinemas.nos.pt/filmes/the-hunger-games---amanhecer-na-ceifa-10002034',
     );
   });
 
-  it('prefers a link or slug from the catalog', () => {
-    expect(movieUrl(item({ url: '/filmes/up-1' }))).toBe('https://www.cinemas.nos.pt/filmes/up-1');
-    expect(movieUrl(item({ slug: 'up-10000001', id: '10000001' }))).toBe(
-      'https://www.cinemas.nos.pt/filmes/up-10000001',
-    );
+  it('turns protocol-relative CDN images into https URLs', () => {
+    expect(byTitle('Club Kid').posterUrl).toMatch(/^https:\/\/cdn\.nos\.pt\/cinemas\/movies\/files\/700x1000\//);
+    expect(byTitle('The Hunger Games - Sunrise on the Reaping').backdropUrl).toMatch(/^https:\/\/cdn\.nos\.pt\/.*1080x576/);
   });
 
-  it('falls back to the films list without an id', () => {
-    expect(movieUrl(item())).toBe('https://www.cinemas.nos.pt/filmes');
+  it('formats the runtime and keeps the details', () => {
+    const club = byTitle('Club Kid');
+    expect(club.duration).toBe('2h02');
+    expect(club.classification).toBe('M16');
+    expect(club.synopsis).toBeTruthy();
+    expect(club.trailerUrl).toMatch(/^https:\/\/www\.youtube\.com\//);
   });
 });
 
 describe('parseCatalog', () => {
-  it('keeps in-theater movies once each', () => {
-    const payload = {
-      data: {
-        movieList: {
-          items: [
-            item(),
-            item({ uuid: 'a-3d', format: '3D' }),
-            item({ uuid: 'b', originaltitle: 'Old', intheaters: false }),
-          ],
-        },
-      },
-    };
-    expect(parseCatalog(payload).map((m) => m.originalTitle)).toEqual(['Up']);
-  });
-
   it('throws on an unexpected payload', () => {
     expect(() => parseCatalog({ data: null })).toThrow();
+  });
+
+  it('skips items without the required fields', () => {
+    expect(parseMovie({ uuid: 'x', originaltitle: 'X', releasedate: 'garbage' })).toBeNull();
   });
 
   it('reports HTTP errors', async () => {
@@ -103,6 +56,19 @@ describe('parseCatalog', () => {
     await expect(nos.fetchMovies(fetchFn as unknown as typeof fetch)).rejects.toThrow(
       'NOS Cinemas returned 503',
     );
+  });
+});
+
+describe('formatDuration / movieUrl', () => {
+  it('formats minutes', () => {
+    expect(formatDuration('155')).toBe('2h35');
+    expect(formatDuration('45')).toBe('45 min');
+    expect(formatDuration('1h30')).toBe('1h30');
+    expect(formatDuration(null)).toBeNull();
+  });
+
+  it('falls back to the films list without a detail URL', () => {
+    expect(movieUrl({})).toBe('https://www.cinemas.nos.pt/filmes');
   });
 });
 

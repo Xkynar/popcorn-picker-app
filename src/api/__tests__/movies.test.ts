@@ -7,7 +7,6 @@ const entry = (id: string, critics: number | null, audience: number | null = nul
     originalTitle: id,
     title: null,
     releaseDate: new Date(2026, 0, 1),
-    endDate: null,
     genre: null,
     classification: null,
     duration: null,
@@ -17,6 +16,7 @@ const entry = (id: string, critics: number | null, audience: number | null = nul
     posterUrl: null,
     backdropUrl: null,
     trailerUrl: null,
+    formats: [],
     listings: [],
   },
   rating:

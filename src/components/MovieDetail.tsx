@@ -2,7 +2,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { leavingSoon, showingUntil } from '../api/dates';
 import { displayTitle } from '../api/movies';
 import { colors, fonts } from '../theme';
 import type { MovieWithRating } from '../types';
@@ -34,14 +33,13 @@ function DetailBody({ item, rank, onClose }: { item: MovieWithRating; rank: numb
   const { movie, rating } = item;
   const title = displayTitle(movie);
   const year = movie.releaseDate.getFullYear();
-  const until = showingUntil(movie.endDate);
-  const soon = leavingSoon(movie.endDate);
+
   const facts: [string, string | null][] = [
     ['Genre', movie.genre],
     ['Runtime', movie.duration],
     ['Rating', movie.classification],
     ['Released', movie.releaseDate.toLocaleDateString('pt-PT')],
-    ['Until', movie.endDate ? movie.endDate.toLocaleDateString('pt-PT') : null],
+    ['Formats', movie.formats.length ? movie.formats.join(' · ') : null],
     ['Director', movie.director],
     ['Cast', movie.cast],
   ];
@@ -73,12 +71,7 @@ function DetailBody({ item, rank, onClose }: { item: MovieWithRating; rank: numb
             ) : (
               <Text style={styles.original}>{year}</Text>
             )}
-            {until ? (
-              <Text style={[styles.until, soon && styles.untilSoon]}>
-                {soon ? `⏳ ${soon} · ` : ''}
-                {until.replace('Showing until', soon ? 'until' : 'Showing until')}
-              </Text>
-            ) : null}
+
           </View>
         </View>
 
@@ -234,8 +227,6 @@ const styles = StyleSheet.create({
   rank: { color: colors.text, fontFamily: fonts.display, fontSize: 22 },
   title: { color: colors.text, fontFamily: fonts.bold, fontSize: 22, marginTop: 4 },
   original: { color: colors.textMuted, fontFamily: fonts.regular, fontSize: 13, marginTop: 2 },
-  until: { color: colors.text, fontFamily: fonts.medium, fontSize: 13, marginTop: 6 },
-  untilSoon: { color: '#FF6B8A' },
   glasses: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, marginTop: 22 },
   lens: {
     flex: 1,
