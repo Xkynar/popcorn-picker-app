@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { displayTitle } from '../api/movies';
 import { colors, fonts } from '../theme';
@@ -31,6 +31,7 @@ export function MovieDetail({ item, rank, onClose }: Props) {
 
 function DetailBody({ item, rank, onClose }: { item: MovieWithRating; rank: number | null; onClose: () => void }) {
   const { movie, rating } = item;
+  const insets = useSafeAreaInsets();
   const title = displayTitle(movie);
   const year = movie.releaseDate.getFullYear();
 
@@ -46,7 +47,7 @@ function DetailBody({ item, rank, onClose }: { item: MovieWithRating; rank: numb
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 48 + insets.bottom }]}>
         <View style={styles.hero}>
           <Poster
             urls={[movie.backdropUrl, movie.posterUrl, rating?.posterUrl]}
@@ -77,30 +78,33 @@ function DetailBody({ item, rank, onClose }: { item: MovieWithRating; rank: numb
 
         <BigScores item={item} />
 
-        <View style={styles.actions}>
-          {rating ? (
-            <ActionButton
-              label="Rotten Tomatoes"
-              color={colors.critics}
-              corner="left"
-              onPress={() => Linking.openURL(rating.url)}
+        <View style={styles.links}>
+          {movie.trailerUrl ? (
+            <LinkRow
+              icon="▶"
+              label="Watch the trailer"
+              detail="YouTube"
+              onPress={() => Linking.openURL(movie.trailerUrl!)}
             />
           ) : null}
           {movie.listings.map((listing) => (
-            <ActionButton
+            <LinkRow
               key={listing.cinemaId}
+              icon="🎟"
               label={listing.cinemaName}
-              color={colors.audience}
-              corner="right"
+              detail="Showtimes and tickets"
               onPress={() => listing.url && Linking.openURL(listing.url)}
             />
           ))}
+          {rating ? (
+            <LinkRow
+              icon="🍅"
+              label="Rotten Tomatoes"
+              detail="Reviews"
+              onPress={() => Linking.openURL(rating.url)}
+            />
+          ) : null}
         </View>
-        {movie.trailerUrl ? (
-          <Pressable style={styles.trailer} onPress={() => Linking.openURL(movie.trailerUrl!)}>
-            <Text style={styles.trailerText}>▶  Watch the trailer</Text>
-          </Pressable>
-        ) : null}
 
         {movie.synopsis ? (
           <Section title="Synopsis">
@@ -119,15 +123,6 @@ function DetailBody({ item, rank, onClose }: { item: MovieWithRating; rank: numb
             ))}
         </Section>
 
-        <Section title="Showing at">
-          <View style={styles.cinemas}>
-            {movie.listings.map((l) => (
-              <View key={l.cinemaId} style={styles.cinemaTag}>
-                <Text style={styles.cinemaText}>{l.cinemaName}</Text>
-              </View>
-            ))}
-          </View>
-        </Section>
       </ScrollView>
 
       <SafeAreaView edges={['top']} style={styles.backWrap} pointerEvents="box-none">
@@ -179,31 +174,32 @@ function BigScores({ item }: { item: MovieWithRating }) {
   );
 }
 
-function ActionButton({
+/** A plain row in the links card: icon, label, small detail, and an arrow. */
+function LinkRow({
+  icon,
   label,
-  color,
-  corner,
+  detail,
   onPress,
 }: {
+  icon: string;
   label: string;
-  color: string;
-  corner: 'left' | 'right';
+  detail: string;
   onPress: () => void;
 }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="link"
-      style={({ pressed }) => [
-        styles.action,
-        { backgroundColor: color },
-        corner === 'left' ? { borderBottomLeftRadius: 18 } : { borderBottomRightRadius: 18 },
-        pressed && { opacity: 0.8 },
-      ]}
+      style={({ pressed }) => [styles.linkRow, pressed && { backgroundColor: colors.divider }]}
     >
-      <Text style={styles.actionText} numberOfLines={1}>
-        {label} ↗
-      </Text>
+      <Text style={styles.linkIcon}>{icon}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.linkLabel} numberOfLines={1}>
+          {label}
+        </Text>
+        <Text style={styles.linkDetail}>{detail}</Text>
+      </View>
+      <Text style={styles.linkArrow}>↗</Text>
     </Pressable>
   );
 }
@@ -247,26 +243,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     marginTop: 22,
   },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16, marginTop: 16 },
-  action: {
-    flexGrow: 1,
-    flexBasis: '40%',
-    borderWidth: 3,
-    borderColor: colors.black,
-    borderRadius: 8,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  actionText: { color: '#fff', fontFamily: fonts.bold, fontSize: 14 },
-  trailer: {
+  links: {
     marginHorizontal: 16,
-    marginTop: 10,
-    paddingVertical: 12,
-    borderRadius: 8,
+    marginTop: 18,
+    borderRadius: 14,
     backgroundColor: colors.surface,
-    alignItems: 'center',
+    overflow: 'hidden',
   },
-  trailerText: { color: colors.text, fontFamily: fonts.bold, fontSize: 14 },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.divider,
+  },
+  linkIcon: { width: 28, fontSize: 16, color: colors.text },
+  linkLabel: { color: colors.text, fontFamily: fonts.bold, fontSize: 15 },
+  linkDetail: { color: colors.textMuted, fontFamily: fonts.regular, fontSize: 12, marginTop: 1 },
+  linkArrow: { color: colors.textMuted, fontSize: 16, marginLeft: 8 },
   section: { paddingHorizontal: 16, marginTop: 26 },
   sectionTitle: {
     color: colors.textMuted,
@@ -285,14 +280,6 @@ const styles = StyleSheet.create({
   },
   factLabel: { width: 90, color: colors.textMuted, fontFamily: fonts.medium, fontSize: 14 },
   factValue: { flex: 1, color: colors.text, fontFamily: fonts.regular, fontSize: 14 },
-  cinemas: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  cinemaTag: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
-    backgroundColor: colors.surface,
-  },
-  cinemaText: { color: colors.text, fontFamily: fonts.medium, fontSize: 13 },
   backWrap: { position: 'absolute', top: 0, left: 0 },
   back: {
     margin: 12,
