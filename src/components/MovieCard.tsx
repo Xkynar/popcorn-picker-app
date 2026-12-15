@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { displayTitle } from '../api/movies';
@@ -8,6 +9,8 @@ import { ScoreBadge } from './ScoreBadge';
 export function MovieCard({ item }: { item: MovieWithRating }) {
   const { movie, rating } = item;
   const title = displayTitle(movie);
+  const posters = [movie.posterUrl, rating?.posterUrl].filter((u): u is string => !!u);
+  const [posterIndex, setPosterIndex] = useState(0);
   const meta = [movie.genre, movie.duration, movie.classification].filter(Boolean).join(' · ');
 
   return (
@@ -17,7 +20,8 @@ export function MovieCard({ item }: { item: MovieWithRating }) {
       accessibilityRole={rating ? 'link' : undefined}
     >
       <Image
-        source={movie.posterUrl ?? undefined}
+        source={posters[posterIndex]}
+        onError={() => setPosterIndex((i) => i + 1)}
         style={styles.poster}
         contentFit="cover"
         transition={150}

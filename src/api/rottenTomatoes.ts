@@ -1,4 +1,5 @@
 import type { Rating } from '../types';
+import { imageUrl } from './nos';
 import { findBestMatch } from './titles';
 
 // Public search key used by rottentomatoes.com itself.
@@ -15,6 +16,7 @@ interface RtHit {
   title?: string;
   releaseYear?: number;
   vanity?: string;
+  posterImageUrl?: string | null;
   rottenTomatoes?: {
     criticsScore?: number | null;
     audienceScore?: number | null;
@@ -34,6 +36,7 @@ export function toRating(hit: RtHit): Rating {
     audienceScore: rt.audienceScore ?? null,
     certifiedFresh: rt.certifiedFresh ?? false,
     url: `https://www.rottentomatoes.com/m/${hit.vanity}`,
+    posterUrl: hit.posterImageUrl ? imageUrl(hit.posterImageUrl) : null,
   };
 }
 

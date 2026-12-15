@@ -23,9 +23,30 @@ function nested(item: NosItem, key: string, field: string): string | null {
     : null;
 }
 
-function absoluteUrl(path: string | null): string | null {
-  if (!path) return null;
-  return /^https?:\/\//.test(path) ? path : `${NOS_BASE}${path.startsWith('/') ? '' : '/'}${path}`;
+/** NOS image references come as a path or a URL, depending on the field. */
+function imageRef(item: NosItem, key: string): string | null {
+  const value = item[key];
+  if (typeof value === 'string') return str(value);
+  if (!value || typeof value !== 'object') return null;
+  const ref = value as Record<string, unknown>;
+  return str(ref._publishUrl) ?? str(ref._dynamicUrl) ?? str(ref.path) ?? str(ref._path);
+}
+
+/**
+ * Turn an image reference into a URL Android can load: absolute, https
+ * (release builds block plain http) and with spaces and accents encoded.
+ */
+export function imageUrl(ref: string | null): string | null {
+  if (!ref) return null;
+  let url = ref.startsWith('//') ? `https:${ref}` : ref;
+  if (!/^https?:\/\//i.test(url)) url = `${NOS_BASE}${url.startsWith('/') ? '' : '/'}${url}`;
+  url = url.replace(/^http:\/\//i, 'https://');
+  try {
+    // Encode only what isn't encoded yet.
+    return encodeURI(decodeURI(url));
+  } catch {
+    return encodeURI(url);
+  }
 }
 
 export function parseMovie(item: NosItem): Movie | null {
@@ -43,7 +64,7 @@ export function parseMovie(item: NosItem): Movie | null {
     classification: str(item.classification),
     duration: str(item.duration),
     synopsis: nested(item, 'synopsis', 'plaintext'),
-    posterUrl: absoluteUrl(nested(item, 'portraitimages', 'path')),
+    posterUrl: imageUrl(imageRef(item, 'portraitimages') ?? imageRef(item, 'landscapeimages')),
     trailerUrl: str(item.trailer),
   };
 }

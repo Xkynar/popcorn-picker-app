@@ -17,7 +17,7 @@ const entry = (id: string, critics: number | null, audience: number | null = nul
   rating:
     critics === null && audience === null
       ? null
-      : { criticsScore: critics, audienceScore: audience, certifiedFresh: false, url: '' },
+      : { criticsScore: critics, audienceScore: audience, certifiedFresh: false, url: '', posterUrl: null },
 });
 
 describe('sortMovies', () => {
@@ -73,6 +73,7 @@ describe('fetchMoviesWithRatings', () => {
                     title: 'Up',
                     releaseYear: 2009,
                     vanity: 'up',
+                    posterImageUrl: 'https://resizing.flixster.com/up.jpg',
                     rottenTomatoes: { criticsScore: 98, audienceScore: 90, certifiedFresh: true },
                   },
                 ],
@@ -87,6 +88,7 @@ describe('fetchMoviesWithRatings', () => {
       audienceScore: 90,
       certifiedFresh: true,
       url: 'https://www.rottentomatoes.com/m/up',
+      posterUrl: 'https://resizing.flixster.com/up.jpg',
     });
   });
 

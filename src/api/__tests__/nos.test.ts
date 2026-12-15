@@ -1,4 +1,4 @@
-import { parseCatalog, parseMovie } from '../nos';
+import { imageUrl, parseCatalog, parseMovie } from '../nos';
 
 const item = (overrides: Record<string, unknown> = {}) => ({
   uuid: 'a',
@@ -50,5 +50,27 @@ describe('parseCatalog', () => {
 
   it('throws on an unexpected payload', () => {
     expect(() => parseCatalog({ data: null })).toThrow();
+  });
+});
+
+describe('imageUrl', () => {
+  it('makes URLs absolute, https and encoded', () => {
+    expect(imageUrl('/content/dam/A Movie.jpg')).toBe(
+      'https://www.cinemas.nos.pt/content/dam/A%20Movie.jpg',
+    );
+    expect(imageUrl('http://cdn.x/p.jpg')).toBe('https://cdn.x/p.jpg');
+    expect(imageUrl('//cdn.x/p.jpg')).toBe('https://cdn.x/p.jpg');
+    expect(imageUrl('https://cdn.x/A%20B.jpg')).toBe('https://cdn.x/A%20B.jpg');
+    expect(imageUrl(null)).toBeNull();
+  });
+
+  it('reads AEM-style image references and falls back to the landscape image', () => {
+    expect(parseMovie(item({ portraitimages: { _publishUrl: 'https://p/x.jpg' } }))!.posterUrl).toBe(
+      'https://p/x.jpg',
+    );
+    expect(
+      parseMovie(item({ portraitimages: null, landscapeimages: { _path: '/content/l.jpg' } }))!
+        .posterUrl,
+    ).toBe('https://www.cinemas.nos.pt/content/l.jpg');
   });
 });

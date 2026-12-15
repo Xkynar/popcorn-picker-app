@@ -19,6 +19,8 @@ export interface Rating {
   audienceScore: number | null;
   certifiedFresh: boolean;
   url: string;
+  /** Rotten Tomatoes poster, used when NOS has none or it fails to load. */
+  posterUrl: string | null;
 }
 
 export interface MovieWithRating {
