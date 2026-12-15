@@ -12,8 +12,8 @@ and uses the same data sources and title-matching rules.
 
 Download `popcorn-picker.apk` from the latest
 [release](https://github.com/Xkynar/popcorn-picker-app/releases/latest) on your
-phone and open it. New releases are built by GitHub Actions whenever a `v*` tag
-is pushed (or from the Actions tab: *Build APK* → *Run workflow*).
+phone and open it. GitHub Actions builds a new release on every push to `main`
+(or a `v*` tag, or from the Actions tab: *Build APK* → *Run workflow*).
 
 ## Run it in development
 
