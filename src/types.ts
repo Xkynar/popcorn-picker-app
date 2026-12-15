@@ -10,6 +10,8 @@ export interface Movie {
   duration: string | null;
   synopsis: string | null;
   posterUrl: string | null;
+  /** Wide image, for the hero card. */
+  backdropUrl: string | null;
   trailerUrl: string | null;
 }
 

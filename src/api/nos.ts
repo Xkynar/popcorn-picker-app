@@ -65,6 +65,7 @@ export function parseMovie(item: NosItem): Movie | null {
     duration: str(item.duration),
     synopsis: nested(item, 'synopsis', 'plaintext'),
     posterUrl: imageUrl(imageRef(item, 'portraitimages') ?? imageRef(item, 'landscapeimages')),
+    backdropUrl: imageUrl(imageRef(item, 'landscapeimages')),
     trailerUrl: str(item.trailer),
   };
 }

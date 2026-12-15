@@ -12,6 +12,7 @@ const entry = (id: string, critics: number | null, audience: number | null = nul
     duration: null,
     synopsis: null,
     posterUrl: null,
+    backdropUrl: null,
     trailerUrl: null,
   },
   rating:

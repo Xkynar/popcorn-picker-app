@@ -1,26 +1,41 @@
-import { StatusBar } from 'expo-status-bar';
-import { useMemo, useState } from 'react';
+import { BowlbyOne_400Regular } from '@expo-google-fonts/bowlby-one';
 import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+  DMSans_400Regular,
+  DMSans_500Medium,
+  DMSans_700Bold,
+} from '@expo-google-fonts/dm-sans';
+import { Image } from 'expo-image';
+import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { sortMovies, type SortKey } from './src/api/movies';
-import { MovieCard } from './src/components/MovieCard';
+import { HeroCard } from './src/components/HeroCard';
+import { MovieRow } from './src/components/MovieRow';
+import { SortGlasses } from './src/components/SortGlasses';
+import { ThreeDText } from './src/components/ThreeDText';
 import { useMovies } from './src/hooks/useMovies';
+import { colors, fonts } from './src/theme';
 
-const SORTS: { key: SortKey; label: string }[] = [
-  { key: 'critics', label: 'Critics' },
-  { key: 'audience', label: 'Audience' },
-];
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function App() {
+  const [fontsLoaded, fontError] = useFonts({
+    BowlbyOne_400Regular,
+    DMSans_400Regular,
+    DMSans_500Medium,
+    DMSans_700Bold,
+  });
+  const ready = fontsLoaded || !!fontError;
+
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
+
+  if (!ready) return null;
   return (
     <SafeAreaProvider>
       <MovieList />
@@ -28,43 +43,59 @@ export default function App() {
   );
 }
 
+function Header({ sort, onSort }: { sort: SortKey; onSort: (key: SortKey) => void }) {
+  return (
+    <View style={styles.header}>
+      <View style={styles.brand}>
+        <Image source={require('./assets/logo-header.png')} style={styles.logo} />
+        <ThreeDText style={styles.heading}>Popcorn Picker</ThreeDText>
+      </View>
+      <SortGlasses value={sort} onChange={onSort} />
+    </View>
+  );
+}
+
 function MovieList() {
   const { movies, updatedAt, loading, refreshing, error, refresh } = useMovies();
   const [sort, setSort] = useState<SortKey>('critics');
   const sorted = useMemo(() => sortMovies(movies, sort), [movies, sort]);
+  const [top, ...rest] = sorted;
 
   return (
     <SafeAreaView style={styles.screen}>
       <StatusBar style="light" />
-      <View style={styles.header}>
-        <Text style={styles.heading}>🍿 Popcorn Picker</Text>
-        <View style={styles.sorts}>
-          {SORTS.map(({ key, label }) => (
-            <Pressable
-              key={key}
-              onPress={() => setSort(key)}
-              style={[styles.sort, sort === key && styles.sortActive]}
-            >
-              <Text style={[styles.sortText, sort === key && styles.sortTextActive]}>{label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      </View>
-      {error ? <Text style={styles.error}>Couldn't refresh: {error}</Text> : null}
       {loading && movies.length === 0 ? (
-        <View style={styles.center}>
-          <ActivityIndicator color="#fff" size="large" />
-          <Text style={styles.hint}>Fetching movies and scores…</Text>
-        </View>
+        <>
+          <Header sort={sort} onSort={setSort} />
+          <View style={styles.center}>
+            <ActivityIndicator color={colors.text} size="large" />
+            <Text style={styles.hint}>Fetching movies and scores…</Text>
+          </View>
+        </>
       ) : (
         <FlatList
-          data={sorted}
+          data={rest}
           keyExtractor={(item) => item.movie.id}
-          renderItem={({ item }) => <MovieCard item={item} />}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#fff" />
+          renderItem={({ item, index }) => <MovieRow item={item} rank={index + 2} />}
+          ListHeaderComponent={
+            <>
+              <Header sort={sort} onSort={setSort} />
+              {error ? <Text style={styles.error}>Couldn't refresh: {error}</Text> : null}
+              {top ? <HeroCard item={top} /> : null}
+            </>
           }
-          ListEmptyComponent={<Text style={styles.hint}>No movies in theaters right now.</Text>}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={refresh}
+              tintColor={colors.text}
+              colors={[colors.critics, colors.audience]}
+              progressBackgroundColor={colors.surface}
+            />
+          }
+          ListEmptyComponent={
+            top ? undefined : <Text style={styles.hint}>No movies in theaters right now.</Text>
+          }
           ListFooterComponent={
             updatedAt ? (
               <Text style={styles.footer}>
@@ -79,22 +110,24 @@ function MovieList() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#000' },
-  header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
-  heading: { color: '#fff', fontSize: 28, fontWeight: '800' },
-  sorts: { flexDirection: 'row', marginTop: 10 },
-  sort: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: '#1c1c1e',
-    marginRight: 8,
-  },
-  sortActive: { backgroundColor: '#fff' },
-  sortText: { color: '#ccc', fontWeight: '600' },
-  sortTextActive: { color: '#000' },
+  screen: { flex: 1, backgroundColor: colors.bg },
+  header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16 },
+  brand: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
+  logo: { width: 42, height: 42, marginRight: 10 },
+  heading: { color: colors.text, fontFamily: fonts.display, fontSize: 23 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  hint: { color: '#9a9a9a', textAlign: 'center', marginTop: 12 },
-  error: { color: '#ff6b6b', paddingHorizontal: 16, paddingBottom: 6 },
-  footer: { color: '#666', fontSize: 12, textAlign: 'center', padding: 16 },
+  hint: { color: colors.textMuted, fontFamily: fonts.regular, textAlign: 'center', marginTop: 12 },
+  error: {
+    color: colors.critics,
+    fontFamily: fonts.medium,
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+  },
+  footer: {
+    color: colors.textMuted,
+    fontFamily: fonts.regular,
+    fontSize: 11,
+    textAlign: 'center',
+    padding: 20,
+  },
 });
