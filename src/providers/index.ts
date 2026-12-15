@@ -2,9 +2,10 @@ import type { Movie } from '../types';
 import { mergeCatalogs } from './merge';
 import { nos } from './nos';
 import type { CinemaProvider } from './types';
+import { uci } from './uci';
 
 /** Cinema chains to show, in order of preference for movie details. */
-export const PROVIDERS: CinemaProvider[] = [nos];
+export const PROVIDERS: CinemaProvider[] = [nos, uci];
 
 /**
  * Fetch every chain and merge them. A chain that fails is skipped; this only

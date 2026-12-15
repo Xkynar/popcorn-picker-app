@@ -1,7 +1,7 @@
 # Popcorn Picker (mobile)
 
 What's good at the cinema right now? This Expo app lists the movies in
-theaters at **NOS Cinemas** (Portugal), with their **Rotten Tomatoes** critics
+theaters at **NOS Cinemas** and **UCI Cinemas** (Portugal), with their **Rotten Tomatoes** critics
 and audience scores, best first.
 
 It's the phone-sized sibling of the
@@ -35,6 +35,10 @@ cached for 6 hours, so the app opens instantly.
   Each returns movies with a listing for itself; `merge.ts` joins the same film
   across chains (by original title and year), so adding UCI later is a new
   provider plus one line in `providers/index.ts`. A chain that fails is skipped.
+- `src/providers/uci.ts` reads today's showtimes for UCI Arrábida, El Corte
+  Inglés and UBBO from the Vista service behind ucicinemas.pt. UCI only gives
+  Portuguese titles, so films are matched across chains by Portuguese title
+  and release date too.
 - `src/api/rottenTomatoes.ts` searches RT through the public Algolia key that
   rottentomatoes.com itself uses.
 - `src/api/titles.ts` does the matching: exact title before partial, release

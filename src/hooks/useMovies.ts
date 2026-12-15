@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchMoviesWithRatings } from '../api/movies';
 import type { MovieWithRating } from '../types';
 
-const CACHE_KEY = 'popcorn-picker/movies/v7';
+const CACHE_KEY = 'popcorn-picker/movies/v8';
 /** Cached results newer than this are shown without refetching. */
 const MAX_AGE_MS = 6 * 60 * 60 * 1000;
 
