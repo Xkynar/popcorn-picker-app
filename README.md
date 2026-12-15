@@ -8,7 +8,14 @@ It's the phone-sized sibling of the
 [Popcorn Picker Home Assistant integration](https://github.com/Xkynar/popcorn-picker)
 and uses the same data sources and title-matching rules.
 
-## Run it on your phone
+## Install on Android
+
+Download `popcorn-picker.apk` from the latest
+[release](https://github.com/Xkynar/popcorn-picker-app/releases/latest) on your
+phone and open it. New releases are built by GitHub Actions whenever a `v*` tag
+is pushed (or from the Actions tab: *Build APK* → *Run workflow*).
+
+## Run it in development
 
 1. Install **Expo Go** from the App Store or Play Store.
 2. On your computer (Node 20+):

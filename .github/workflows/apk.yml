@@ -1,0 +1,52 @@
+name: Build APK
+
+# Push a tag like v0.1.0 (or run it by hand) to get an installable APK
+# attached to a GitHub release. No Expo account needed.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+
+      - run: npm ci
+      - run: npm test
+
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+
+      # Signed with the template's debug key, so new builds install over old ones.
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+          else
+            TAG="build-${{ github.run_number }}"
+          fi
+          cp android/app/build/outputs/apk/release/app-release.apk popcorn-picker.apk
+          gh release create "$TAG" popcorn-picker.apk \
+            --target "${{ github.sha }}" \
+            --title "Popcorn Picker $TAG" \
+            --notes "Download **popcorn-picker.apk** below on your Android phone and open it to install (allow installs from your browser if asked)."
