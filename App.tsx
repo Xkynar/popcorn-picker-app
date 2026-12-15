@@ -14,11 +14,13 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { sortMovies, type SortKey } from './src/api/movies';
 import { HeroCard } from './src/components/HeroCard';
+import { MovieDetail } from './src/components/MovieDetail';
 import { MovieRow } from './src/components/MovieRow';
 import { SortGlasses } from './src/components/SortGlasses';
 import { ThreeDText } from './src/components/ThreeDText';
 import { useMovies } from './src/hooks/useMovies';
 import { colors, fonts } from './src/theme';
+import type { MovieWithRating } from './src/types';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -60,6 +62,8 @@ function MovieList() {
   const [sort, setSort] = useState<SortKey>('critics');
   const sorted = useMemo(() => sortMovies(movies, sort), [movies, sort]);
   const [top, ...rest] = sorted;
+  const [selected, setSelected] = useState<MovieWithRating | null>(null);
+  const selectedRank = selected ? sorted.indexOf(selected) + 1 || null : null;
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -76,12 +80,14 @@ function MovieList() {
         <FlatList
           data={rest}
           keyExtractor={(item) => item.movie.id}
-          renderItem={({ item, index }) => <MovieRow item={item} rank={index + 2} />}
+          renderItem={({ item, index }) => (
+            <MovieRow item={item} rank={index + 2} onPress={() => setSelected(item)} />
+          )}
           ListHeaderComponent={
             <>
               <Header sort={sort} onSort={setSort} />
               {error ? <Text style={styles.error}>Couldn't refresh: {error}</Text> : null}
-              {top ? <HeroCard item={top} /> : null}
+              {top ? <HeroCard item={top} onPress={() => setSelected(top)} /> : null}
             </>
           }
           refreshControl={
@@ -105,6 +111,7 @@ function MovieList() {
           }
         />
       )}
+      <MovieDetail item={selected} rank={selectedRank} onClose={() => setSelected(null)} />
     </SafeAreaView>
   );
 }

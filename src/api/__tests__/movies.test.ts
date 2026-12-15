@@ -11,9 +11,12 @@ const entry = (id: string, critics: number | null, audience: number | null = nul
     classification: null,
     duration: null,
     synopsis: null,
+    director: null,
+    cast: null,
     posterUrl: null,
     backdropUrl: null,
     trailerUrl: null,
+    listings: [],
   },
   rating:
     critics === null && audience === null
@@ -97,7 +100,7 @@ describe('fetchMoviesWithRatings', () => {
     const fetchFn = jest.fn((url: string) =>
       url.includes('nos.pt') ? json(catalog) : json({}, false),
     ) as unknown as typeof fetch;
-    const previous = [{ ...entry('up', 77), movie: { ...entry('up', 77).movie, id: 'up' } }];
+    const previous = [{ ...entry('up', 77), movie: { ...entry('up', 77).movie, id: 'up|2009' } }];
 
     const [result] = await fetchMoviesWithRatings(previous, fetchFn);
     expect(result.rating?.criticsScore).toBe(77);

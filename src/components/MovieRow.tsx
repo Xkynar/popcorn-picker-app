@@ -1,4 +1,4 @@
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { displayTitle } from '../api/movies';
 import { colors, fonts } from '../theme';
@@ -7,13 +7,21 @@ import { movieMeta } from './movieMeta';
 import { Poster } from './Poster';
 import { ScoreChips } from './ScoreChips';
 
-export function MovieRow({ item, rank }: { item: MovieWithRating; rank: number }) {
+export function MovieRow({
+  item,
+  rank,
+  onPress,
+}: {
+  item: MovieWithRating;
+  rank: number;
+  onPress: () => void;
+}) {
   const { movie, rating } = item;
   const meta = movieMeta(movie);
   return (
     <Pressable
-      style={({ pressed }) => [styles.row, pressed && rating && { opacity: 0.7 }]}
-      onPress={rating ? () => Linking.openURL(rating.url) : undefined}
+      style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
+      onPress={onPress}
     >
       <Text style={styles.rank}>{rank}</Text>
       <Poster urls={[movie.posterUrl, rating?.posterUrl]} style={styles.poster} />

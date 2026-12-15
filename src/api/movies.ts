@@ -1,5 +1,5 @@
 import type { Movie, MovieWithRating, Rating } from '../types';
-import { fetchCatalog } from './nos';
+import { fetchAllCinemas } from '../providers';
 import { fetchRating } from './rottenTomatoes';
 
 /** At most this many Rotten Tomatoes lookups run at the same time. */
@@ -44,14 +44,14 @@ export function displayTitle(movie: Movie): string {
 }
 
 /**
- * Fetch the in-theater catalog and look up every rating.
+ * Fetch what's in theaters at every cinema chain and look up every rating.
  * A failed lookup keeps the previous rating, if any, instead of dropping it.
  */
 export async function fetchMoviesWithRatings(
   previous: MovieWithRating[] = [],
   fetchFn: typeof fetch = fetch,
 ): Promise<MovieWithRating[]> {
-  const movies = await fetchCatalog(fetchFn);
+  const movies = await fetchAllCinemas(fetchFn);
   const known = new Map(previous.map((m) => [m.movie.id, m.rating]));
 
   return mapWithLimit(movies, RATING_CONCURRENCY, async (movie) => {

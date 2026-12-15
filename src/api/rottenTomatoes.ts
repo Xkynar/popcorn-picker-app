@@ -1,5 +1,5 @@
 import type { Rating } from '../types';
-import { imageUrl } from './nos';
+import { imageUrl } from './images';
 import { findBestMatch } from './titles';
 
 // Public search key used by rottentomatoes.com itself.

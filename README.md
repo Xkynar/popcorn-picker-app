@@ -31,7 +31,10 @@ cached for 6 hours, so the app opens instantly.
 
 ## How it works
 
-- `src/api/nos.ts` fetches the NOS catalog and keeps in-theater movies once each.
+- `src/providers/` holds one provider per cinema chain (`nos.ts` for now).
+  Each returns movies with a listing for itself; `merge.ts` joins the same film
+  across chains (by original title and year), so adding UCI later is a new
+  provider plus one line in `providers/index.ts`. A chain that fails is skipped.
 - `src/api/rottenTomatoes.ts` searches RT through the public Algolia key that
   rottentomatoes.com itself uses.
 - `src/api/titles.ts` does the matching: exact title before partial, release

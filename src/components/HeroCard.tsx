@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { displayTitle } from '../api/movies';
 import { colors, fonts } from '../theme';
@@ -9,12 +9,12 @@ import { Poster } from './Poster';
 import { ScoreChips } from './ScoreChips';
 
 /** The top-ranked film, big. */
-export function HeroCard({ item }: { item: MovieWithRating }) {
+export function HeroCard({ item, onPress }: { item: MovieWithRating; onPress: () => void }) {
   const { movie, rating } = item;
   return (
     <Pressable
-      style={({ pressed }) => [styles.card, pressed && rating && { opacity: 0.85 }]}
-      onPress={rating ? () => Linking.openURL(rating.url) : undefined}
+      style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
+      onPress={onPress}
     >
       <Poster
         urls={[movie.backdropUrl, movie.posterUrl, rating?.posterUrl]}
